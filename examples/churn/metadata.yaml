@@ -1,0 +1,27 @@
+version: 1
+use_case: subscription-churn
+business_objective: Identify active subscribers who may cancel in the next 30 days so support can follow up.
+source:
+  dataset: approved_dataset
+  table: customer_churn
+  max_rows: 1200
+  max_bytes_billed: 100000000
+target: cancelled_next_30d
+problem_type: classification
+features:
+  numeric: [logins_last_30d, days_since_last_login, support_tickets_last_30d]
+  categorical: [plan_type]
+validation:
+  strategy: stratified
+  validation_fraction: 0.2
+  test_fraction: 0.2
+  seed: 42
+training:
+  algorithm: logistic_regression
+evaluation:
+  metrics: [precision, recall, f1]
+  positive_label: "yes"
+  gate_metric: f1
+  threshold: 0.55
+deployment:
+  enabled: false

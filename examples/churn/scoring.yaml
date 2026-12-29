@@ -1,0 +1,3 @@
+id_column: customer_id
+positive_label: "yes"
+top_n: 100

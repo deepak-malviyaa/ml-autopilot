@@ -1,0 +1,113 @@
+# Architecture reference. Run the training pipeline with metadata.yaml.
+# "built" describes implemented code. Live cloud operation requires project validation.
+reference_version: 1
+use_case: subscription-churn
+business_goal: Find active subscribers likely to cancel in the next 30 days so support can prioritize outreach.
+runnable_training_config: metadata.yaml
+
+personas:
+  retention_lead:
+    owns: Outreach goal, contact capacity, and pilot success criteria.
+    example_weekly_capacity: 100
+  ml_engineer:
+    owns: Feature approval, validation design, metric thresholds, and model promotion.
+  data_owner:
+    owns: Source access, data quality, and feature definitions.
+  support_team:
+    owns: Reviewing the ranked list and recording outreach outcomes.
+
+agent:
+  status: proposed
+  input: Approved churn metadata and the requested action.
+  responsibilities:
+    - Use the existing CLI to validate metadata and inspect the approved table.
+    - Report schema issues and estimated query bytes.
+    - Request approval before submitting a training run.
+    - Report run status, validation scores, and the registered model version.
+  approval_boundaries:
+    training: Explicit approval before a billable run.
+    production_release: Separate approval for the exact registered model version.
+    retraining: Investigation and approval before launching a replacement candidate.
+  existing_tools: [validate, discover, preflight, submit]
+
+features:
+  input_contract:
+    status: built
+    source: Approved BigQuery training table.
+    entity_key: customer_id
+    snapshot_time: feature_timestamp
+    model_inputs:
+      logins_last_30d: Count of logins in the 30 days up to the snapshot.
+      days_since_last_login: Days since last login, capped at 30.
+      support_tickets_last_30d: Count of support tickets in the 30 days up to the snapshot.
+      plan_type: Subscription plan at the snapshot.
+    label: cancelled_next_30d
+    label_window: The 30 days following the snapshot.
+    notes: Customer ID and snapshot time are join and audit fields when available, outside the model input list.
+  offline_feature_pipeline:
+    status: proposed
+    source_events: [logins, support_tickets, subscription_events]
+    outputs: [historical_feature_snapshots, latest_customer_features]
+    rules:
+      - Version the shared BigQuery feature definitions.
+      - Build historical features using only information available at the snapshot time.
+      - Join labels after the 30-day observation window is complete.
+  online_feature_lookup:
+    status: proposed
+    source: latest_customer_features
+    serving_option: Vertex AI Feature Store online view.
+    lookup_key: customer_id
+    freshness_limit: Set from the product's latency and freshness requirements.
+    request_flow: Fetch the latest features, check their age, then send model inputs to the prediction endpoint.
+    parity_check: Compare offline and online values for the same customer and feature timestamp.
+
+training_and_release:
+  train_evaluate_register:
+    status: built
+    orchestrator: Vertex AI Pipelines
+    algorithm: logistic_regression
+    steps: [prepare, train, evaluate, apply_validation_gate, register_passing_model]
+    preprocessing: Fit on training rows and package it with the model.
+    current_split: Stratified row split for the starter pilot.
+    pilot_gate: See metadata.yaml for the example F1 threshold.
+    tracked: [dataset_version, image_digest, metrics, artifact_references, model_version]
+  production_validation:
+    status: proposed
+    checks:
+      - Use a time-based holdout and prevent overlapping customer snapshots where relevant.
+      - Compare the candidate with the current model or inactivity rule at the same outreach capacity.
+  optional_endpoint:
+    status: built
+    activation: Enable deployment in metadata and approve it at submission.
+    destination: An existing empty Vertex AI endpoint.
+  production_promotion:
+    status: proposed
+    release: Approve the exact model version after staging checks.
+    rollback: Restore the previous approved model or switch back to the existing rule.
+
+weekly_scoring:
+  status: proposed
+  schedule_example: Score before Monday outreach.
+  input: Latest features for eligible active subscribers.
+  model: Exact approved Model Registry version.
+  output: BigQuery table with customer_id, score, rank, scored_at, feature_timestamp, and model_version.
+  handoff: Give the support team the top customers within its outreach capacity.
+
+monitoring:
+  status: proposed
+  prediction_log: Record customer key, prediction time, score, feature timestamp, and model version.
+  data_drift:
+    compare: Current serving features against training and recent healthy scoring runs.
+    checks: [missing_values, freshness, numeric_distributions, category_frequencies]
+  training_serving_skew:
+    compare: Offline and online feature values for matching customer snapshots.
+  model_performance:
+    labels: Join predictions with actual cancellations after 30 days.
+    metrics: [precision_at_contact_capacity, recall_at_contact_capacity]
+    baseline: Current approved model or the 14-day inactivity rule.
+    business_measure: Compare cancellations in outreach and comparison groups to estimate the impact of outreach.
+  response:
+    - Alert the ML engineer and data owner when agreed thresholds are breached.
+    - Investigate data quality and feature freshness first.
+    - If performance declines with healthy data, seek approval to train a candidate.
+    - Compare the candidate on the same holdout before promoting it.

@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ml-autopilot"
+version = "0.1.0"
+description = "Metadata-driven tabular ML pipelines for Vertex AI"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic==2.12.5",
+    "PyYAML==6.0.3",
+    "numpy==2.2.6",
+    "pandas==2.3.3",
+    "scipy==1.15.3",
+    "scikit-learn==1.7.2",
+    "joblib==1.5.3",
+    "threadpoolctl==3.8.0",
+    "xgboost-cpu==3.0.5; platform_system == 'Linux' and platform_machine == 'x86_64'",
+    "xgboost==3.0.5; platform_system != 'Linux' or platform_machine != 'x86_64'",
+    "google-cloud-aiplatform==1.126.0",
+    "google-cloud-bigquery==3.38.0",
+    "google-cloud-storage==3.7.0",
+    "kfp==2.14.6",
+]
+
+[project.optional-dependencies]
+test = ["pytest==8.4.2"]
+agent = [
+    "google-adk==1.21.0",
+    "google-api-core==2.34.0",
+    "opentelemetry-exporter-otlp-proto-http==1.37.0",
+]
+
+[project.scripts]
+ml-autopilot = "ml_autopilot.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ml_autopilot*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

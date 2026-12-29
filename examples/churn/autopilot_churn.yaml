@@ -1,0 +1,27 @@
+version: 1
+metadata:
+  use_case: subscription-churn
+  owner: retention-team
+  environment: pilot
+intent:
+  objective: predict_30d_cancellation
+  schedule: weekly_monday
+  max_outreach_contacts: 100
+  max_run_budget_usd: 500.00
+policy_guardrails:
+  hard_cap_contacts: 100
+  require_human_approval: true
+  allow_auto_retrain: false
+  allowed_bq_datasets: [churn_pilot, governance]
+  max_feature_query_bytes: 100000000
+gcp_bindings:
+  project_id: your-gcp-project
+  region: us-central1
+  bigquery_location: US
+  feature_sql_path: sql/weekly_pit_features.sql
+  raw_events_table: churn_pilot.raw_subscription_events
+  scoring_input_table: churn_pilot.features_subscription_churn_weekly
+  scoring_output_table: churn_pilot.predictions_subscription_churn_weekly
+  audit_table: governance.autopilot_runs
+  model_registry_id: churn_classifier
+  model_alias: prod

@@ -1,0 +1,41 @@
+version: 1
+use_case: tabular-classification
+business_objective: Predict the approved binary target from tabular features.
+source:
+  dataset: approved_dataset
+  table: approved_table
+  max_rows: 20000
+  max_result_mib: 32
+  max_bytes_billed: 1000000000
+target: target
+problem_type: classification
+features:
+  # Specify numeric and categorical lists together to approve explicit features.
+  exclude: []
+preprocessing:
+  numeric_imputation: median
+  categorical_imputation: most_frequent
+  scale_numeric: true
+  max_categories: 64
+  missing_target: error
+validation:
+  strategy: stratified
+  validation_fraction: 0.2
+  test_fraction: 0.2
+  seed: 42
+  min_rows: 50
+training:
+  algorithm: logistic_regression
+  hyperparameters:
+    c: 1.0
+    max_iter: 500
+evaluation:
+  metrics: [accuracy, precision, recall, f1, roc_auc, pr_auc]
+  gate_metric: f1
+  threshold: 0.65
+compute:
+  machine_type: n1-standard-4
+  timeout_seconds: 1800
+  threads: 2
+deployment:
+  enabled: false
